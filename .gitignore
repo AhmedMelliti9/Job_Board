@@ -25,3 +25,9 @@ venv/
 *.env
 .env.local
 
+# Local planning / spec docs
+plan.md
+plandocker.md
+project.md
+Projectdocker.md
+
