@@ -1,4 +1,5 @@
 import logging
+import os
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -14,10 +15,9 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# CORS configuration — allow requests from the frontend origin
-origins = [
-    "http://localhost:5173",
-]
+# CORS configuration — allow requests from the frontend origin(s)
+cors_origins_env = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000")
+origins = [origin.strip() for origin in cors_origins_env.split(",") if origin.strip()]
 
 app.add_middleware(
     CORSMiddleware,
