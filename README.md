@@ -223,3 +223,61 @@ Runs 33 automated tests across 7 test suites:
 2. **Dual-Layer Validation**: Frontend checks improve user feedback; backend Pydantic models guarantee data integrity.
 3. **Information Disclosure Prevention**: Global 500 handler logs server-side stack traces and returns generic error messages to clients.
 
+---
+
+## Running with Docker (Containerized Setup)
+
+### Prerequisites
+- Docker & Docker Compose (v2)
+
+### 1. Configure Environment Variables
+Copy `.env.example` to `.env` (`.env` is gitignored and never committed):
+```bash
+cp .env.example .env
+```
+
+### 2. Services Overview
+`docker-compose.yml` defines three services:
+- **`db`** (`postgres:15`): PostgreSQL database persisting data in the `postgres_data` volume, with a `pg_isready` health check. Port `5432` is internal to the Docker network and not exposed to the host.
+- **`backend`** (`./backend/Dockerfile`): FastAPI + Uvicorn API exposed at `http://localhost:8000`. Waits for `db` to be healthy before starting.
+- **`frontend`** (`./frontend/Dockerfile`): React + Vite dev server exposed at `http://localhost:3000`.
+
+### 3. Available Docker Commands
+```bash
+# Build and start all services
+docker compose up --build
+
+# Start in detached mode
+docker compose up -d
+
+# Stop and remove containers (preserves postgres_data volume)
+docker compose down
+
+# View logs for a service
+docker compose logs -f backend
+```
+
+---
+
+## Image Size Analysis (Task 8)
+
+Measured image sizes from `docker images`:
+
+| Image | Size |
+|---|---|
+| `job_board-backend` | `298MB` |
+| `job_board-frontend` | `609MB` |
+| `postgres:15` | `659MB` |
+
+### Investigation Answers
+
+1. **What is the largest layer in the backend image?** (`docker history job_board-backend`)
+   - The Debian base OS rootfs layer (`88MB`), followed closely by the application dependencies layer `RUN pip install --no-cache-dir -r requirements.txt` (`84.8MB`). By contrast, the `COPY . .` application code layer is only `217kB`.
+
+2. **What would a multi-stage build change about the frontend image size?**
+   - Currently, `job_board-frontend` is `609MB` because it includes the Node.js runtime (`130MB`) and all development `node_modules` (`286MB`). A multi-stage build (building static assets with `node:20-alpine` and copying only `/app/dist` into `nginx:alpine`) discards Node.js and `node_modules` from the final image, reducing it from ~`609MB` down to ~`40–50MB`.
+
+3. **Why does using `python:3.11-slim` instead of `python:3.11` reduce the image size?**
+   - `python:3.11` includes a full Debian installation with compilers, build tools, headers, and extra system utilities (~`1GB+`). `python:3.11-slim` strips out non-essential packages and only keeps the minimal runtime needed to run Python, saving hundreds of megabytes.
+
+

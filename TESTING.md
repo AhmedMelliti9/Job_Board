@@ -74,3 +74,17 @@ npm test
 - `src/test/errorScenarios.test.tsx` (6 tests): End-to-end failure scenarios (network, 404, 422, 500, in-flight, error boundary).
 - `src/App.test.tsx` (3 tests): Full application integration.
 
+---
+
+## 3. Docker & Containerized Integration Tests
+
+| Test Case | Verification Steps | Expected Result | Status |
+|---|---|---|---|
+| **Full stack startup** | Run `docker compose up --build` | All 3 services (`db`, `backend`, `frontend`) start; frontend reachable at `http://localhost:3000`, backend at `http://localhost:8000` | [Pass] |
+| **Data persistence across restarts** | `POST /jobs` → `docker compose down` → `docker compose up -d` → `GET /jobs` | Created job persists in `postgres_data` volume and is returned after restart | [Pass] |
+| **DB port isolation** | Attempt to connect to `db:5432` or `localhost:5432` from host | `db` is only reachable inside the `job_board_default` Docker network, not from the host | [Pass] |
+| **Code rebuilds** | Modify code and run `docker compose up --build` | Updated image is rebuilt and container runs the new code | [Pass] |
+| **Health check ordering** | Run `docker inspect --format='{{json .State.Health}}' job_board-db-1` | `Status` is `"healthy"` (`pg_isready` exit code `0`) before `backend` starts | [Pass] |
+| **Missing env var handling** | Remove `.env` and run `docker compose config -q` | Fails clearly (`POSTGRES_DB is required`, `POSTGRES_PASSWORD is required`, `POSTGRES_USER is required`) | [Pass] |
+
+
